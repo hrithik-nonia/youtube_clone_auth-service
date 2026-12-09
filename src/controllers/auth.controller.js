@@ -13,6 +13,7 @@ import {
   loginSchema,
   refreshSchema,
 } from "../utils/validators.js";
+import { sendOtpEmail } from "../utils/otp.js";
 
 // Signup: create user in redis with OTP, send OTP to email (console for now)
 export async function signup(req, res) {
@@ -37,7 +38,19 @@ export async function signup(req, res) {
     300, // 5 minutes me expire
   );
 
-  console.log(`OTP for ${email}: ${otp}`); // abhi email service nahi hai, isliye console me dikha rahe
+  try {
+    await sendOtpEmail({
+      name,
+      email,
+      otp,
+    });
+  } catch (error) {
+    console.error("OTP Email Sending Failed:", error);
+
+    return res.status(502).json({
+      error: "Unable to send OTP email. Please try again.",
+    });
+  }
 
   return res
     .status(200)
