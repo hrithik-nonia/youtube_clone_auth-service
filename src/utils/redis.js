@@ -1,10 +1,6 @@
 import Redis from "ioredis";
 
-const redis = new Redis({
-  host: "shared_redis",
-  port: 6379,
-  password: process.env.REDIS_PASSWORD,
-});
+const redis = new Redis(process.env.REDIS_URL);
 
 redis.on("connect", () => console.log("Redis connected"));
 redis.on("error", (err) => console.error("Redis error:", err));
