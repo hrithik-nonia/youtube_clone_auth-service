@@ -14,6 +14,7 @@ import {
   refreshSchema,
 } from "../utils/validators.js";
 import { sendOtpEmail } from "../utils/otp.js";
+import { cacheUser } from "../utils/cache.js";
 
 // Signup: create user in redis with OTP, send OTP to email (console for now)
 export async function signup(req, res) {
@@ -120,6 +121,13 @@ export async function login(req, res) {
     },
   });
 
+  await cacheUser(user.id, {
+    userId: user.id,
+    name: user.name,
+    email: user.email,
+    isVerified: user.isVerified,
+  });
+
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -139,17 +147,15 @@ export async function refresh(req, res) {
   }
 
   let payload;
-
   try {
     payload = verifyRefreshToken(refreshToken);
   } catch {
-    return res.status(401).json({
-      error: "Invalid or expired refresh token",
-    });
+    return res.status(401).json({ error: "Invalid or expired refresh token" });
   }
 
   const storedToken = await prisma.refreshToken.findUnique({
     where: { token: refreshToken },
+    include: { user: true },
   });
 
   if (!storedToken) {
@@ -169,6 +175,13 @@ export async function refresh(req, res) {
     },
   });
 
+  await cacheUser(payload.userId, {
+    userId: storedToken.user.id,
+    name: storedToken.user.name,
+    email: storedToken.user.email,
+    isVerified: storedToken.user.isVerified,
+  });
+
   res.cookie("refreshToken", newRefreshToken, {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
@@ -176,9 +189,7 @@ export async function refresh(req, res) {
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
 
-  return res.status(200).json({
-    accessToken: newAccessToken,
-  });
+  return res.status(200).json({ accessToken: newAccessToken });
 }
 
 // ME: Get current user info based on access token
